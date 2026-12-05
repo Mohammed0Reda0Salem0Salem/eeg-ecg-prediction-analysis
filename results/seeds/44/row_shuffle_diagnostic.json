@@ -1,0 +1,7 @@
+{
+  "subject": "002",
+  "rows": 354585,
+  "test_rows": 106376,
+  "fraction_with_adjacent_training_row": 0.9111359705196661,
+  "adjacent_training_label_match": 0.9999690475944822
+}

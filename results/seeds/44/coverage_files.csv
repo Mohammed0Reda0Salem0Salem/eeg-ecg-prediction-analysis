@@ -1,0 +1,13 @@
+subject,layout,n_rows,cached
+002,eye_then_phys,354585,True
+005,eye_then_phys,934500,True
+006,phys_then_eye,1064584,True
+007,eye_then_phys,805446,True
+008,eye_then_phys,1113500,True
+009,phys_then_eye,962444,True
+010,eye_then_phys,994687,True
+011,phys_then_eye,825469,True
+012,phys_then_eye,385000,True
+013,eye_then_phys,588244,True
+014,eye_then_phys,861042,True
+016,eye_then_phys,1051401,True

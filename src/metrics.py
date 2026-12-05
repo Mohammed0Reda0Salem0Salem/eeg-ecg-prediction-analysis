@@ -55,6 +55,7 @@ def fit_logistic(
     X_train: np.ndarray,
     y_train: np.ndarray,
     X_test: np.ndarray,
+    seed: int = 0,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Multinomial logistic regression on the per-window mean and standard deviation."""
     scaler = StandardScaler()
@@ -64,7 +65,7 @@ def fit_logistic(
         max_iter=400,
         class_weight="balanced",
         solver="lbfgs",
-        random_state=0,
+        random_state=seed,
     )
     model.fit(train, y_train)
     pred = model.predict(test).astype(np.int32)

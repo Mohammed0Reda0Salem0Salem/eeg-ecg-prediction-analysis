@@ -1,15 +1,15 @@
 metric,protocol,modality,contrast,n,mean_diff,statistic,p
-accuracy,within_block,EEG+ECG,temporal_cnn − logistic,12,-0.017205865051618502,32.0,0.6220703125
-accuracy,within_block,EEG+ECG,temporal_cnn − majority,12,-0.3681368364406164,0.0,0.00048828125
-accuracy,loso,EEG+ECG,temporal_cnn − logistic,12,0.032321543092399034,20.0,0.2783203125
-accuracy,loso,EEG+ECG,temporal_cnn − majority,12,-0.3351213690735629,0.0,0.0009765625
-accuracy,loso,EEG,temporal_cnn − majority,12,-0.32670365978878674,0.0,0.0009765625
-accuracy,loso,ECG,temporal_cnn − majority,12,-0.2249860158811452,0.0,0.0009765625
-accuracy,loso,EEG vs EEG+ECG,EEG temporal_cnn − EEG+ECG temporal_cnn,12,0.008417709284776217,38.0,0.9697265625
-balanced_accuracy,within_block,EEG+ECG,temporal_cnn − logistic,12,-0.026287442740191107,25.0,0.30126953125
-balanced_accuracy,within_block,EEG+ECG,temporal_cnn − majority,12,0.049979699911951316,8.0,0.01220703125
-balanced_accuracy,loso,EEG+ECG,temporal_cnn − logistic,12,0.015375771884444953,21.0,0.556640625
-balanced_accuracy,loso,EEG+ECG,temporal_cnn − majority,12,0.003630605871758591,26.0,0.921875
-balanced_accuracy,loso,EEG,temporal_cnn − majority,12,0.012901893936952418,22.0,0.625
-balanced_accuracy,loso,ECG,temporal_cnn − majority,12,-0.005701068509889713,14.0,0.193359375
-balanced_accuracy,loso,EEG vs EEG+ECG,EEG temporal_cnn − EEG+ECG temporal_cnn,12,0.009271288065193827,18.0,0.375
+accuracy,within_block,EEG+ECG,temporal_cnn − logistic,12,0.022972829500233088,36.0,0.85009765625
+accuracy,within_block,EEG+ECG,temporal_cnn − majority,12,-0.3279581418887648,0.0,0.00048828125
+accuracy,loso,EEG+ECG,temporal_cnn − logistic,12,0.09576337505752758,9.0,0.0322265625
+accuracy,loso,EEG+ECG,temporal_cnn − majority,12,-0.27178846957030806,0.0,0.0009765625
+accuracy,loso,EEG,temporal_cnn − majority,12,-0.29581809053580566,0.0,0.0009765625
+accuracy,loso,ECG,temporal_cnn − majority,12,-0.22613319928964695,0.0,0.0009765625
+accuracy,loso,EEG vs EEG+ECG,EEG temporal_cnn − EEG+ECG temporal_cnn,12,-0.024029620965497614,38.0,0.9697265625
+balanced_accuracy,within_block,EEG+ECG,temporal_cnn − logistic,12,-0.022974826712451702,26.0,0.33935546875
+balanced_accuracy,within_block,EEG+ECG,temporal_cnn − majority,12,0.053292315939690714,6.0,0.0068359375
+balanced_accuracy,loso,EEG+ECG,temporal_cnn − logistic,12,0.018143578990641115,14.0,0.193359375
+balanced_accuracy,loso,EEG+ECG,temporal_cnn − majority,12,0.006368382947924719,19.0,0.431640625
+balanced_accuracy,loso,EEG,temporal_cnn − majority,12,0.007510184307518403,23.0,0.6953125
+balanced_accuracy,loso,ECG,temporal_cnn − majority,12,-0.00915141480164898,19.0,0.431640625
+balanced_accuracy,loso,EEG vs EEG+ECG,EEG temporal_cnn − EEG+ECG temporal_cnn,12,0.0011418013595936836,25.0,0.845703125

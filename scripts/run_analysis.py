@@ -23,6 +23,8 @@ from scipy.stats import wilcoxon
 from sklearn.model_selection import train_test_split
 
 from config import BATCH, DATA, EPOCHS, LABELS, MODALITY_ORDER, PATIENCE, SEED
+
+ACTIVE_SEED = SEED
 from data import ensure_cache, read_cached
 from metrics import class_weight, fit_logistic, majority_prediction, scale_windows, score
 from model import build_temporal_cnn, enable_gpu_memory_growth, fit_temporal, predict
@@ -48,6 +50,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="EEG and ECG time-window analysis")
     parser.add_argument("--stage", choices=["smoke", "all", "report"], default="all")
     parser.add_argument("--epochs", type=int, default=EPOCHS)
+    parser.add_argument("--seed", type=int, default=SEED)
     parser.add_argument("--out", type=Path, default=ROOT / "results")
     return parser.parse_args()
 
@@ -97,7 +100,7 @@ def fit_three(protocol, modality, subject, X, y, train_idx, val_idx, test_idx, e
         return
     X_train, X_val, X_test = scale_windows(X[train_idx], X[val_idx], X[test_idx])
     y_train, y_val, y_test = y[train_idx], y[val_idx], y[test_idx]
-    model = build_temporal_cnn(X.shape[-1], seed=SEED)
+    model = build_temporal_cnn(X.shape[-1], seed=ACTIVE_SEED)
     fit_temporal(
         model,
         X_train,
@@ -113,7 +116,7 @@ def fit_three(protocol, modality, subject, X, y, train_idx, val_idx, test_idx, e
     rows = []
     for name, guess in (
         ("temporal_cnn", pred),
-        ("logistic", fit_logistic(X[train_idx], y_train, X[test_idx])[0]),
+        ("logistic", fit_logistic(X[train_idx], y_train, X[test_idx], seed=ACTIVE_SEED)[0]),
         ("majority", majority_prediction(y_train, len(y_test))),
     ):
         metrics = score(y_test, guess)
@@ -154,7 +157,7 @@ def _write_robustness(path, model, X_test, y_test, modality, subject) -> None:
     multiple of the training standard deviation. A zeroed channel is the
     training mean.
     """
-    rng = np.random.default_rng(SEED)
+    rng = np.random.default_rng(ACTIVE_SEED)
     conditions = [("clean", X_test)]
     for sigma in (0.25, 0.5, 1.0, 2.0):
         noise = rng.normal(0.0, sigma, size=X_test.shape).astype(np.float32)
@@ -204,7 +207,7 @@ def row_shuffle_diagnostic(out: Path) -> None:
     labels = pd.read_csv(path, usecols=["event_id"])["event_id"].to_numpy()
     labels = labels[(labels >= 0) & (labels <= 5)]
     index = np.arange(len(labels))
-    train, test = train_test_split(index, test_size=0.3, random_state=SEED, stratify=labels)
+    train, test = train_test_split(index, test_size=0.3, random_state=42, stratify=labels)
     train_set = set(train.tolist())
     adjacent = 0
     agree = 0
@@ -336,7 +339,7 @@ def smoke(subjects: list[str], epochs: int) -> None:
         windows[train_idx], windows[val_idx], windows[test_idx]
     )
     enable_gpu_memory_growth()
-    model = build_temporal_cnn(windows.shape[-1], seed=SEED)
+    model = build_temporal_cnn(windows.shape[-1], seed=ACTIVE_SEED)
     fit_temporal(
         model,
         X_train,
@@ -360,14 +363,16 @@ def smoke(subjects: list[str], epochs: int) -> None:
 def _mean_row(frame: pd.DataFrame) -> str:
     if frame.empty:
         return "n=0"
-    acc = frame["accuracy"]
-    bal = frame["balanced_accuracy"]
-    f1 = frame["macro_f1"]
-    sd = acc.std(ddof=1) if len(frame) > 1 else 0.0
-    return (
-        f"n={len(frame)}  accuracy {acc.mean():.3f} ± {sd:.3f}  "
-        f"balanced {bal.mean():.3f}  macro-F1 {f1.mean():.3f}"
-    )
+    parts = [f"n={len(frame)}"]
+    for name, column in (
+        ("accuracy", "accuracy"),
+        ("balanced", "balanced_accuracy"),
+        ("macro-F1", "macro_f1"),
+    ):
+        values = frame[column]
+        sd = values.std(ddof=1) if len(frame) > 1 else 0.0
+        parts.append(f"{name} {values.mean():.3f} ± {sd:.3f}")
+    return "  ".join(parts)
 
 
 def _markdown_table(frame: pd.DataFrame) -> str:
@@ -409,6 +414,7 @@ def write_report(out: Path) -> None:
         "Validation is the tail of the training blocks. The test block region is never used to stop training.",
         "Channel scaling is fit on the training windows only.",
         "The same temporal network is used for every modality. The logistic model sees only the mean and standard deviation of each window.",
+        "When results/seed_spread.csv is present, each recording was first averaged across seeds 42, 43 and 44.",
         "",
     ]
     for protocol in ("within_block", "loso"):
@@ -444,7 +450,8 @@ def write_report(out: Path) -> None:
     lines.append("")
     lines.append(
         "Seven contrasts are listed for each metric. "
-        "A family-wise threshold of 0.05/7 = 0.0071 is the Bonferroni reference inside that metric."
+        "A family-wise threshold of 0.05/7 = 0.0071 is the Bonferroni reference inside that metric. "
+        "The ± values are the standard deviation across recordings."
     )
     (out / "REPORT.md").write_text("\n".join(lines) + "\n")
     tests.to_csv(out / "wilcoxon.csv", index=False)
@@ -461,17 +468,72 @@ def write_report(out: Path) -> None:
         robust = pd.read_csv(robust_path, dtype={"subject": str})
         robustness(robust, plot_dir / "noise_eeg_ecg.png")
         lines_path = out / "REPORT.md"
+        spread_robust = out / "robustness_spread.csv"
+        robust_table = (
+            _markdown_table(pd.read_csv(spread_robust))
+            if spread_robust.exists()
+            else _markdown_table(_robust_summary(robust))
+        )
         extra = [
             "",
             "## Robustness",
             "",
             "Gaussian noise is added to the scaled test windows. A zeroed channel is replaced by the training mean.",
             "A second session per subject is not in the released folders, so a cross-session split is not available.",
+            "When a three-seed file is present, recording_sd is the spread across recordings and seed_sd is the spread of the three seed-level means.",
             "",
-            _markdown_table(_robust_summary(robust)),
+            robust_table,
             "",
         ]
         lines_path.write_text(lines_path.read_text() + "\n".join(extra))
+    spread_path = out / "seed_spread.csv"
+    if spread_path.exists():
+        spread = pd.read_csv(spread_path)
+        cnn = spread[spread["model"] == "temporal_cnn"]
+        extra = [
+            "",
+            "## Seeds 42, 43 and 44",
+            "",
+            "Each recording was averaged across seeds 42, 43 and 44 before the recording-level mean and standard deviation above were computed.",
+            "seed_sd is the standard deviation of the three seed-level means. recording_sd is the standard deviation across recordings.",
+            "The logistic solver is L-BFGS, so its scores do not move with the seed. The temporal network does.",
+            "Per-seed tables remain in results/seeds/. Recording 002 and 012 seed means are in results/recording_seeds.csv.",
+            "",
+            _markdown_table(cnn),
+            "",
+        ]
+        named = out / "recording_seeds.csv"
+        if named.exists():
+            detail = pd.read_csv(named, dtype={"subject": str})
+            detail = detail[
+                detail["modality"].isin(["fused", "EEG+ECG"])
+                & detail["model"].isin(["temporal_cnn", "logistic"])
+            ]
+            extra.extend(
+                [
+                    "### Recordings 002 and 012",
+                    "",
+                    _markdown_table(detail),
+                    "",
+                ]
+            )
+        ig_path = out / "integrated_gradients.csv"
+        if ig_path.exists():
+            ig = pd.read_csv(ig_path, dtype={"subject": str})
+            if {"share_ET", "sd_ET"}.issubset(ig.columns):
+                extra.extend(
+                    [
+                        "## Integrated gradients",
+                        "",
+                        "Within-block fusion, 48 test windows per recording, same windows for every seed.",
+                        "Each share is the mean of the three seed-level shares. Those seed-level shares are the window-weighted sum of absolute integrated gradients.",
+                        "sd_* is the standard deviation across the three seeds.",
+                        "",
+                        _markdown_table(ig),
+                        "",
+                    ]
+                )
+        (out / "REPORT.md").write_text((out / "REPORT.md").read_text() + "\n".join(extra))
     _pooled_plots(out, plot_dir)
     print(f"wrote {out / 'REPORT.md'}", flush=True)
 
@@ -548,7 +610,9 @@ def _pooled_plots(out: Path, plot_dir: Path) -> None:
 
 
 def main() -> None:
+    global ACTIVE_SEED
     args = parse_args()
+    ACTIVE_SEED = args.seed
     args.out.mkdir(parents=True, exist_ok=True)
     if args.stage == "report":
         write_report(args.out)
@@ -560,7 +624,7 @@ def main() -> None:
         return
     run_grid(subjects, args.out, args.epochs)
     write_report(args.out)
-    summary = {"seed": SEED, "epochs": args.epochs, "batch": BATCH, "subjects": subjects}
+    summary = {"seed": ACTIVE_SEED, "epochs": args.epochs, "batch": BATCH, "subjects": subjects}
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
 
 

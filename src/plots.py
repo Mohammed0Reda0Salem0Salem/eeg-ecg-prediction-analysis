@@ -16,9 +16,18 @@ from sklearn.preprocessing import label_binarize
 
 from config import LABELS
 
+DPI = 300
+
 
 def _style() -> None:
     sns.set_theme(style="whitegrid", context="paper")
+
+
+def _class_tick(label: int, support: int | None = None) -> str:
+    name = f"C{label} {LABELS[label]}"
+    if support is None:
+        return name
+    return f"{name} (n={support})"
 
 
 def loso_bars(scores: pd.DataFrame, path: Path, metric: str = "accuracy") -> None:
@@ -52,7 +61,7 @@ def loso_bars(scores: pd.DataFrame, path: Path, metric: str = "accuracy") -> Non
     ax.set_ylim(0, 1)
     ax.legend(frameon=False)
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=DPI)
     plt.close(fig)
 
 
@@ -84,7 +93,7 @@ def within_subject(
     ax.set_title(modality)
     ax.legend(frameon=False)
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=DPI)
     plt.close(fig)
 
 
@@ -115,23 +124,30 @@ def robustness(frame: pd.DataFrame, path: Path) -> None:
     ax.set_ylabel("Leave-one-subject-out accuracy")
     ax.set_title("EEG+ECG, noise in training standard units")
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=DPI)
     plt.close(fig)
 
 
 def confusion(y_true: np.ndarray, y_pred: np.ndarray, path: Path, title: str) -> None:
     _style()
-    matrix = confusion_matrix(y_true, y_pred, labels=list(range(6)), normalize="true")
-    fig, ax = plt.subplots(figsize=(6.2, 5.2))
+    labels = list(range(6))
+    counts = confusion_matrix(y_true, y_pred, labels=labels)
+    support = counts.sum(axis=1)
+    row_sum = np.maximum(support, 1)[:, None]
+    recall = counts / row_sum
+    annot = np.array(
+        [[f"{recall[i, j]:.2f}\n(n={counts[i, j]})" for j in labels] for i in labels]
+    )
+    fig, ax = plt.subplots(figsize=(7.4, 6.2))
     sns.heatmap(
-        matrix,
-        annot=True,
-        fmt=".2f",
+        recall,
+        annot=annot,
+        fmt="",
         cmap="Blues",
         vmin=0,
         vmax=1,
-        xticklabels=list(LABELS.values()),
-        yticklabels=list(LABELS.values()),
+        xticklabels=[_class_tick(k) for k in labels],
+        yticklabels=[_class_tick(k, int(support[k])) for k in labels],
         ax=ax,
         cbar=False,
     )
@@ -139,7 +155,7 @@ def confusion(y_true: np.ndarray, y_pred: np.ndarray, path: Path, title: str) ->
     ax.set_ylabel("True")
     ax.set_title(title)
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=DPI)
     plt.close(fig)
 
 
@@ -151,12 +167,12 @@ def roc(y_true: np.ndarray, proba: np.ndarray, path: Path, title: str) -> None:
         if y_bin[:, label].sum() == 0 or y_bin[:, label].sum() == len(y_bin):
             continue
         fpr, tpr, _ = roc_curve(y_bin[:, label], proba[:, label])
-        ax.plot(fpr, tpr, label=f"{name} ({auc(fpr, tpr):.2f})")
+        ax.plot(fpr, tpr, label=f"C{label} {name} (AUC {auc(fpr, tpr):.2f})")
     ax.plot([0, 1], [0, 1], color="0.6", lw=1)
     ax.set_xlabel("False positive rate")
     ax.set_ylabel("True positive rate")
     ax.set_title(title)
     ax.legend(frameon=False, fontsize=8)
     fig.tight_layout()
-    fig.savefig(path, dpi=160)
+    fig.savefig(path, dpi=DPI)
     plt.close(fig)
